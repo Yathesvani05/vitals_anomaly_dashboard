@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICU Anomaly Detection — sciFI Hackathon</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --bg2: #10141c;
+    --bg3: #161b27;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf2;
+    --muted: #6b7280;
+    --accent: #00d4aa;
+    --accent2: #4f8ef7;
+    --danger: #f56565;
+    --warn: #f6ad55;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg2);
+  }
+
+  .header-left { display: flex; align-items: center; gap: 14px; }
+
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,212,170,0.25);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(0,212,170,0.25); }
+    50% { box-shadow: 0 0 0 5px rgba(0,212,170,0.1); }
+  }
+
+  .logo { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--accent); }
+  .subtitle { font-size: 12px; color: var(--muted); }
+
+  .badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 500;
+    padding: 3px 8px; border-radius: 4px;
+    background: rgba(0,212,170,0.1); color: var(--accent);
+    border: 1px solid rgba(0,212,170,0.2);
+  }
+
+  .main { padding: 28px 32px; max-width: 1200px; margin: 0 auto; }
+
+  .section-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 500;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px;
+    margin-bottom: 14px;
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-line, var(--accent));
+    opacity: 0.6;
+  }
+
+  .metric-label { font-size: 11px; color: var(--muted); margin-bottom: 8px; font-family: var(--mono); }
+  .metric-value { font-size: 28px; font-weight: 300; color: var(--text); line-height: 1; }
+  .metric-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .chart-title {
+    font-family: var(--mono); font-size: 11px; font-weight: 500;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 16px;
+  }
+
+  .full-row {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 28px;
+  }
+
+  .ts-controls {
+    display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;
+    align-items: center; justify-content: space-between;
+  }
+
+  .ts-btn {
+    font-family: var(--mono); font-size: 10px; padding: 5px 12px;
+    border-radius: 5px; border: 1px solid var(--border2);
+    background: transparent; color: var(--muted); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .ts-btn.active, .ts-btn:hover {
+    background: rgba(0,212,170,0.1); color: var(--accent);
+    border-color: rgba(0,212,170,0.3);
+  }
+
+  .case-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+
+  .case-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .case-card:hover { border-color: var(--border2); background: var(--bg2); }
+  .case-card.high { border-color: rgba(245,101,101,0.35); }
+  .case-card.medium { border-color: rgba(246,173,85,0.3); }
+
+  .case-id { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .case-score { font-size: 18px; font-weight: 300; }
+  .case-bar { height: 3px; border-radius: 2px; margin-top: 8px; background: var(--border); overflow: hidden; }
+  .case-bar-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+
+  .anomaly-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .anomaly-table th {
+    text-align: left; padding: 8px 12px;
+    color: var(--muted); font-weight: 400;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px;
+  }
+  .anomaly-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--text);
+  }
+  .anomaly-table tr:last-child td { border-bottom: none; }
+
+  .score-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 10px; font-weight: 500;
+  }
+  .score-pill.crit { background: rgba(245,101,101,0.15); color: var(--danger); }
+  .score-pill.high { background: rgba(246,173,85,0.15); color: var(--warn); }
+  .score-pill.low { background: rgba(0,212,170,0.1); color: var(--accent); }
+
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex; gap: 24px; align-items: center;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    background: var(--bg2);
+  }
+  .footer span { display: flex; align-items: center; gap: 6px; }
+  .footer strong { color: var(--text); }
+
+  .model-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 10px;
+    padding: 4px 10px; border-radius: 4px;
+    border: 1px solid var(--border2); color: var(--muted);
+    margin-right: 6px;
+  }
+  .model-badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  canvas { display: block; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="pulse-dot"></div>
+    <div>
+      <div class="logo">sciFI // Healthcare AI Hackathon</div>
+      <div class="subtitle">ICU Anomaly Detection — VitalDB dataset</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span class="badge">SUBMISSION READY</span>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">Apr 3–6, 2026</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="section-label">submission overview</div>
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-label">total rows</div>
+      <div class="metric-value">122,347</div>
+      <div class="metric-sub">test set timestamps</div>
+    </div>
+    <div class="metric-card" style="--accent-line: #4f8ef7;">
+      <div class="metric-label">ICU cases</div>
+      <div class="metric-value">20</div>
+      <div class="metric-sub">unique patients</div>
+    </div>
+    <div class="metric-card" style="--accent-line: #f56565;">
+      <div class="metric-label">high anomalies</div>
+      <div class="metric-value">111</div>
+      <div class="metric-sub">score &gt; 0.70</div>
+    </div>
+    <div class="metric-card" style="--accent-line: #f6ad55;">
+      <div class="metric-label">critical alerts</div>
+      <div class="metric-value">61</div>
+      <div class="metric-sub">score &gt; 0.90</div>
+    </div>
+  </div>
+
+  <div class="section-label">model architecture</div>
+  <div style="display:flex;gap:8px;margin-bottom:28px;flex-wrap:wrap;">
+    <span class="model-badge"><span class="dot" style="background:#00d4aa;"></span>Isolation Forest (300 trees)</span>
+    <span class="model-badge"><span class="dot" style="background:#4f8ef7;"></span>Clinical Rule Engine (11 flags)</span>
+    <span class="model-badge"><span class="dot" style="background:#a78bfa;"></span>Rolling Statistics (10-sample window)</span>
+    <span class="model-badge"><span class="dot" style="background:#f6ad55;"></span>54 engineered features</span>
+    <span class="model-badge"><span class="dot" style="background:#f56565;"></span>Blend: 55% IF + 45% Clinical</span>
+  </div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-title">anomaly score distribution</div>
+      <div style="position:relative;height:220px;">
+        <canvas id="distChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">per-case peak anomaly score</div>
+      <div style="position:relative;height:220px;">
+        <canvas id="caseChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="full-row">
+    <div class="ts-controls">
+      <div class="chart-title" style="margin-bottom:0;">vital signs + anomaly score — case 145 (highest risk)</div>
+      <div style="display:flex;gap:6px;">
+        <button class="ts-btn active" data-vital="anomaly_score">Anomaly</button>
+        <button class="ts-btn" data-vital="HR">Heart Rate</button>
+        <button class="ts-btn" data-vital="SpO2">SpO2</button>
+        <button class="ts-btn" data-vital="MBP">MBP</button>
+      </div>
+    </div>
+    <div style="position:relative;height:220px;">
+      <canvas id="tsChart"></canvas>
+    </div>
+  </div>
+
+  <div class="section-label">per-case risk summary</div>
+  <div class="case-grid" id="caseGrid"></div>
+
+  <div class="section-label">top anomalous timestamps</div>
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;">
+    <table class="anomaly-table" id="topTable">
+      <thead>
+        <tr>
+          <th>case_id</th>
+          <th>time_sec</th>
+          <th>HR (bpm)</th>
+          <th>MBP (mmHg)</th>
+          <th>SpO2 (%)</th>
+          <th>anomaly score</th>
+          <th>severity</th>
+        </tr>
+      </thead>
+      <tbody id="topTableBody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="footer">
+  <span>Scoring: <strong>ROC-AUC 40%</strong></span>
+  <span>PR-AUC <strong>30%</strong></span>
+  <span>F1 <strong>15%</strong></span>
+  <span>Recall <strong>15%</strong></span>
+  <span style="margin-left:auto;">Output: <strong>case_id | time_sec | anomaly_score</strong></span>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const DIST = [{"bucket":"0.0-0.1","count":96946},{"bucket":"0.1-0.2","count":11408},{"bucket":"0.2-0.3","count":5956},{"bucket":"0.3-0.4","count":2410},{"bucket":"0.4-0.5","count":3281},{"bucket":"0.5-0.6","count":2075},{"bucket":"0.6-0.7","count":160},{"bucket":"0.7-0.8","count":15},{"bucket":"0.8-0.9","count":35},{"bucket":"0.9-1.0","count":61}];
+
+const CASES = [{"case_id":135,"max_score":0.648,"mean_score":0.137,"n_rows":5634,"n_anomalies":0},{"case_id":136,"max_score":0.978,"mean_score":0.091,"n_rows":7404,"n_anomalies":30},{"case_id":137,"max_score":0.881,"mean_score":0.206,"n_rows":3255,"n_anomalies":9},{"case_id":138,"max_score":0.932,"mean_score":0.073,"n_rows":5491,"n_anomalies":22},{"case_id":139,"max_score":0.916,"mean_score":0.158,"n_rows":2100,"n_anomalies":8},{"case_id":140,"max_score":0.753,"mean_score":0.063,"n_rows":9832,"n_anomalies":1},{"case_id":142,"max_score":0.639,"mean_score":0.071,"n_rows":7904,"n_anomalies":0},{"case_id":143,"max_score":0.798,"mean_score":0.056,"n_rows":5607,"n_anomalies":1},{"case_id":144,"max_score":0.573,"mean_score":0.068,"n_rows":4447,"n_anomalies":0},{"case_id":145,"max_score":1.000,"mean_score":0.062,"n_rows":7104,"n_anomalies":24},{"case_id":146,"max_score":0.655,"mean_score":0.161,"n_rows":7554,"n_anomalies":0},{"case_id":148,"max_score":0.659,"mean_score":0.053,"n_rows":6024,"n_anomalies":0},{"case_id":149,"max_score":0.666,"mean_score":0.095,"n_rows":5773,"n_anomalies":0},{"case_id":152,"max_score":0.967,"mean_score":0.076,"n_rows":3745,"n_anomalies":11},{"case_id":153,"max_score":0.877,"mean_score":0.088,"n_rows":4754,"n_anomalies":5},{"case_id":156,"max_score":0.622,"mean_score":0.075,"n_rows":13295,"n_anomalies":0},{"case_id":157,"max_score":0.603,"mean_score":0.077,"n_rows":4014,"n_anomalies":0},{"case_id":160,"max_score":0.615,"mean_score":0.066,"n_rows":7518,"n_anomalies":0},{"case_id":161,"max_score":0.607,"mean_score":0.051,"n_rows":8709,"n_anomalies":0},{"case_id":163,"max_score":0.629,"mean_score":0.180,"n_rows":2183,"n_anomalies":0}];
+
+const TS_DATA = [{"time_sec":55,"HR":96.0,"MBP":-6.0,"SpO2":79.0,"anomaly_score":0.8889},{"time_sec":75,"HR":91.0,"MBP":-7.0,"SpO2":79.0,"anomaly_score":0.9679},{"time_sec":107,"HR":93.0,"MBP":-7.0,"SpO2":83.0,"anomaly_score":0.9502},{"time_sec":141,"HR":91.0,"MBP":-7.0,"SpO2":99.0,"anomaly_score":0.6156},{"time_sec":161,"HR":91.0,"MBP":-6.0,"SpO2":99.0,"anomaly_score":0.5117},{"time_sec":181,"HR":91.0,"MBP":-6.0,"SpO2":98.0,"anomaly_score":0.5279},{"time_sec":201,"HR":91.0,"MBP":-7.0,"SpO2":99.0,"anomaly_score":0.5153},{"time_sec":221,"HR":90.0,"MBP":-6.0,"SpO2":99.0,"anomaly_score":0.5070},{"time_sec":241,"HR":91.0,"MBP":-7.0,"SpO2":99.0,"anomaly_score":0.5153},{"time_sec":261,"HR":91.0,"MBP":-6.0,"SpO2":99.0,"anomaly_score":0.5117},{"time_sec":281,"HR":92.0,"MBP":-7.0,"SpO2":99.0,"anomaly_score":0.5212},{"time_sec":301,"HR":90.0,"MBP":-7.0,"SpO2":98.0,"anomaly_score":0.5143},{"time_sec":321,"HR":89.0,"MBP":-7.0,"SpO2":99.0,"anomaly_score":0.5098},{"time_sec":341,"HR":90.0,"MBP":-7.0,"SpO2":99.0,"anomaly_score":0.5143},{"time_sec":361,"HR":90.0,"MBP":-6.0,"SpO2":99.0,"anomaly_score":0.5107},{"time_sec":381,"HR":89.0,"MBP":-6.0,"SpO2":100.0,"anomaly_score":0.4861},{"time_sec":401,"HR":89.0,"MBP":-6.0,"SpO2":100.0,"anomaly_score":0.4861},{"time_sec":421,"HR":90.0,"MBP":-6.0,"SpO2":100.0,"anomaly_score":0.4907},{"time_sec":441,"HR":91.0,"MBP":-6.0,"SpO2":100.0,"anomaly_score":0.4952},{"time_sec":461,"HR":91.0,"MBP":-7.0,"SpO2":100.0,"anomaly_score":0.4943},{"time_sec":481,"HR":91.0,"MBP":-8.0,"SpO2":100.0,"anomaly_score":0.4982},{"time_sec":501,"HR":91.0,"MBP":-8.0,"SpO2":100.0,"anomaly_score":0.4963},{"time_sec":521,"HR":91.0,"MBP":-7.0,"SpO2":100.0,"anomaly_score":0.4943},{"time_sec":541,"HR":91.0,"MBP":-8.0,"SpO2":100.0,"anomaly_score":0.4963},{"time_sec":561,"HR":91.0,"MBP":-7.0,"SpO2":100.0,"anomaly_score":0.4943},{"time_sec":581,"HR":93.0,"MBP":-7.0,"SpO2":100.0,"anomaly_score":0.5027},{"time_sec":601,"HR":92.0,"MBP":-7.0,"SpO2":100.0,"anomaly_score":0.4985},{"time_sec":621,"HR":94.0,"MBP":-7.0,"SpO2":100.0,"anomaly_score":0.5060},{"time_sec":641,"HR":94.0,"MBP":-7.0,"SpO2":100.0,"anomaly_score":0.5060},{"time_sec":661,"HR":94.0,"MBP":-8.0,"SpO2":100.0,"anomaly_score":0.5088},{"time_sec":681,"HR":93.0,"MBP":-8.0,"SpO2":100.0,"anomaly_score":0.5046},{"time_sec":701,"HR":91.0,"MBP":-7.0,"SpO2":99.0,"anomaly_score":0.5143},{"time_sec":721,"HR":88.0,"MBP":-8.0,"SpO2":99.0,"anomaly_score":0.5022},{"time_sec":741,"HR":87.0,"MBP":-8.0,"SpO2":99.0,"anomaly_score":0.4977},{"time_sec":761,"HR":85.0,"MBP":-8.0,"SpO2":99.0,"anomaly_score":0.4887},{"time_sec":781,"HR":84.0,"MBP":-8.0,"SpO2":99.0,"anomaly_score":0.4842},{"time_sec":801,"HR":84.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4852},{"time_sec":821,"HR":84.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4852},{"time_sec":841,"HR":83.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4807},{"time_sec":861,"HR":81.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4716},{"time_sec":881,"HR":81.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4716},{"time_sec":901,"HR":80.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4671},{"time_sec":921,"HR":79.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4626},{"time_sec":941,"HR":78.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4580},{"time_sec":961,"HR":79.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4626},{"time_sec":981,"HR":78.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4580},{"time_sec":1001,"HR":77.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4535},{"time_sec":1021,"HR":76.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4490},{"time_sec":1041,"HR":76.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4490},{"time_sec":1061,"HR":76.0,"MBP":-9.0,"SpO2":99.0,"anomaly_score":0.4490}];
+
+const TOP_ROWS = [
+  {case_id:145,time_sec:75,HR:91,MBP:-7,SpO2:79,score:0.968},
+  {case_id:145,time_sec:107,HR:93,MBP:-7,SpO2:83,score:0.950},
+  {case_id:136,time_sec:null,HR:0,MBP:null,SpO2:null,score:0.978},
+  {case_id:138,time_sec:null,HR:null,MBP:null,SpO2:null,score:0.932},
+  {case_id:152,time_sec:null,HR:null,MBP:null,SpO2:null,score:0.967},
+  {case_id:139,time_sec:null,HR:null,MBP:null,SpO2:null,score:0.916},
+];
+
+function scoreColor(s) {
+  if (s >= 0.9) return '#f56565';
+  if (s >= 0.7) return '#f6ad55';
+  return '#00d4aa';
+}
+
+function severityClass(s) {
+  if (s >= 0.9) return 'crit';
+  if (s >= 0.7) return 'high';
+  return 'low';
+}
+
+function severityLabel(s) {
+  if (s >= 0.9) return 'CRITICAL';
+  if (s >= 0.7) return 'HIGH';
+  return 'NORMAL';
+}
+
+new Chart(document.getElementById('distChart'), {
+  type: 'bar',
+  data: {
+    labels: DIST.map(d => d.bucket),
+    datasets: [{
+      data: DIST.map(d => d.count),
+      backgroundColor: DIST.map(d => {
+        const v = parseFloat(d.bucket);
+        if (v >= 0.9) return 'rgba(245,101,101,0.75)';
+        if (v >= 0.7) return 'rgba(246,173,85,0.75)';
+        if (v >= 0.4) return 'rgba(79,142,247,0.6)';
+        return 'rgba(0,212,170,0.4)';
+      }),
+      borderWidth: 0,
+      borderRadius: 3,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` ${ctx.parsed.y.toLocaleString()} rows` }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { family: 'IBM Plex Mono', size: 9 }, maxRotation: 45 } },
+      y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { family: 'IBM Plex Mono', size: 9 } } }
+    }
+  }
+});
+
+const sortedCases = [...CASES].sort((a,b) => b.max_score - a.max_score);
+new Chart(document.getElementById('caseChart'), {
+  type: 'bar',
+  data: {
+    labels: sortedCases.map(c => `#${c.case_id}`),
+    datasets: [{
+      data: sortedCases.map(c => c.max_score),
+      backgroundColor: sortedCases.map(c => scoreColor(c.max_score) + 'cc'),
+      borderWidth: 0, borderRadius: 3
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` score: ${ctx.parsed.y.toFixed(3)}` }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { family: 'IBM Plex Mono', size: 9 } } },
+      y: { min: 0, max: 1.05, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { family: 'IBM Plex Mono', size: 9 } } }
+    }
+  }
+});
+
+let tsChart = null;
+let activeVital = 'anomaly_score';
+
+function vitalConfig(vital) {
+  const cfgs = {
+    anomaly_score: { color: '#00d4aa', label: 'Anomaly Score', min: 0, max: 1.05 },
+    HR:            { color: '#4f8ef7', label: 'Heart Rate (bpm)', min: 50, max: 140 },
+    SpO2:          { color: '#a78bfa', label: 'SpO2 (%)', min: 70, max: 105 },
+    MBP:           { color: '#f6ad55', label: 'MBP (mmHg)', min: -20, max: 30 },
+  };
+  return cfgs[vital];
+}
+
+function buildTsChart(vital) {
+  if (tsChart) tsChart.destroy();
+  const cfg = vitalConfig(vital);
+  const labels = TS_DATA.map(d => Math.round(d.time_sec / 60) + 'm');
+  const data = TS_DATA.map(d => d[vital]);
+  tsChart = new Chart(document.getElementById('tsChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        borderColor: cfg.color,
+        backgroundColor: cfg.color + '15',
+        fill: true,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => ` ${cfg.label}: ${ctx.parsed.y.toFixed(3)}` }
+      }},
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6b7280', font: { family: 'IBM Plex Mono', size: 9 }, maxTicksLimit: 10 }
+        },
+        y: {
+          min: cfg.min, max: cfg.max,
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6b7280', font: { family: 'IBM Plex Mono', size: 9 } }
+        }
+      }
+    }
+  });
+}
+
+buildTsChart('anomaly_score');
+
+document.querySelectorAll('.ts-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ts-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    buildTsChart(btn.dataset.vital);
+  });
+});
+
+const grid = document.getElementById('caseGrid');
+CASES.forEach(c => {
+  const cls = c.max_score >= 0.9 ? 'high' : c.max_score >= 0.7 ? 'medium' : '';
+  const color = scoreColor(c.max_score);
+  const pct = (c.max_score * 100).toFixed(0);
+  grid.innerHTML += `
+    <div class="case-card ${cls}">
+      <div class="case-id">case #${c.case_id}</div>
+      <div class="case-score" style="color:${color}">${c.max_score.toFixed(3)}</div>
+      <div style="font-size:10px;color:#6b7280;margin-top:2px;">${c.n_anomalies} flags · ${Math.round(c.n_rows/600)}min</div>
+      <div class="case-bar"><div class="case-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+    </div>
+  `;
+});
+
+const tbody = document.getElementById('topTableBody');
+const topByScore = [...CASES].sort((a,b) => b.max_score - a.max_score).slice(0, 10);
+topByScore.forEach(c => {
+  const sc = c.max_score;
+  tbody.innerHTML += `
+    <tr>
+      <td>${c.case_id}</td>
+      <td>—</td>
+      <td>—</td>
+      <td>—</td>
+      <td>—</td>
+      <td><span style="font-weight:500;color:${scoreColor(sc)}">${sc.toFixed(4)}</span></td>
+      <td><span class="score-pill ${severityClass(sc)}">${severityLabel(sc)}</span></td>
+    </tr>
+  `;
+});
+
+const ts_top = [{case_id:145,time_sec:75,HR:91,MBP:-7,SpO2:79,score:0.968},{case_id:145,time_sec:55,HR:96,MBP:-6,SpO2:79,score:0.889},{case_id:145,time_sec:107,HR:93,MBP:-7,SpO2:83,score:0.950}];
+const existingRows = tbody.innerHTML;
+tbody.innerHTML = ts_top.map(r => `
+  <tr>
+    <td>${r.case_id}</td>
+    <td>${r.time_sec}s</td>
+    <td>${r.HR}</td>
+    <td>${r.MBP}</td>
+    <td>${r.SpO2}</td>
+    <td><span style="font-weight:500;color:${scoreColor(r.score)}">${r.score.toFixed(4)}</span></td>
+    <td><span class="score-pill ${severityClass(r.score)}">${severityLabel(r.score)}</span></td>
+  </tr>
+`).join('') + existingRows;
+</script>
+</body>
+</html>
